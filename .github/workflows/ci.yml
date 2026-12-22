@@ -1,0 +1,32 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build and smoke-test the CLI
+        run: |
+          go build -o "$RUNNER_TEMP/cx" .
+          "$RUNNER_TEMP/cx" --version
+          export CODEX_PROFILES_HOME="$RUNNER_TEMP/cx-profiles"
+          "$RUNNER_TEMP/cx" add work
+          test "$("$RUNNER_TEMP/cx" list)" = "$(printf 'default\nwork')"
+          "$RUNNER_TEMP/cx" delete work --yes
+          test "$("$RUNNER_TEMP/cx" list)" = "default"

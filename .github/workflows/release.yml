@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in main.go, without the v prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./...
+      - name: Prepare the release archive
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          go build -o "$RUNNER_TEMP/cx" .
+          test "$("$RUNNER_TEMP/cx" --version)" = "cx $VERSION"
+          archive=$(python3 scripts/package_source.py "$VERSION" "$RUNNER_TEMP")
+          (cd "$RUNNER_TEMP" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          archive="$RUNNER_TEMP/codex-switch-$VERSION.tar"
+          gh release create "v$VERSION" "$archive" "$archive.sha256" \
+            --target "$GITHUB_SHA" --title "Codex Switch $VERSION" --generate-notes
