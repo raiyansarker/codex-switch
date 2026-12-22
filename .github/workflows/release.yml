@@ -33,7 +33,12 @@ jobs:
           go build -o "$RUNNER_TEMP/cx" .
           test "$("$RUNNER_TEMP/cx" --version)" = "cx $VERSION"
           archive=$(python3 scripts/package_source.py "$VERSION" "$RUNNER_TEMP")
-          (cd "$RUNNER_TEMP" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+          filename=$(basename "$archive")
+          (cd "$RUNNER_TEMP" && sha256sum "$filename" > "$filename.sha256")
+          read -r digest _ < "$archive.sha256"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/$filename"
+          grep -Fx "  url \"$url\"" Formula/codex-switch.rb
+          grep -Fx "  sha256 \"$digest\"" Formula/codex-switch.rb
       - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,3 +47,23 @@ jobs:
           archive="$RUNNER_TEMP/codex-switch-$VERSION.tar"
           gh release create "v$VERSION" "$archive" "$archive.sha256" \
             --target "$GITHUB_SHA" --title "Codex Switch $VERSION" --generate-notes
+
+  homebrew:
+    needs: publish
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install and test the formula
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          tap=raiyansarker/codex-switch
+          formula="$tap/codex-switch"
+          brew tap "$tap" "$GITHUB_WORKSPACE"
+          if brew help trust >/dev/null 2>&1; then
+            brew trust --formula "$formula"
+          fi
+          brew install --build-from-source "$formula"
+          brew test "$formula"
