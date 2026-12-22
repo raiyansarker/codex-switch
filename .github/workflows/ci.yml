@@ -1,6 +1,10 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -20,7 +24,8 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test -race ./...
+      - run: python3 -m unittest discover -s scripts
       - name: Build and smoke-test the CLI
         run: |
           go build -o "$RUNNER_TEMP/cx" .
