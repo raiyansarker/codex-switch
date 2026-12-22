@@ -7,7 +7,8 @@ class CodexSwitch < Formula
   depends_on "go" => :build
 
   def install
-    system "go", "build", *std_go_args(output: bin/"cx", ldflags: "-X main.version=#{version}"), "."
+    package_path = (buildpath/"cmd/cx").directory? ? "./cmd/cx" : "."
+    system "go", "build", *std_go_args(output: bin/"cx", ldflags: "-X main.version=#{version}"), package_path
   end
 
   test do

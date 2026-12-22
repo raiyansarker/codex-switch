@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+
+	"codex-switch/cx/internal/profile"
 )
 
 var version = "dev"
@@ -50,7 +52,7 @@ func run(args []string) error {
 		}
 	}
 
-	s, err := openStore()
+	s, err := profile.Open()
 	if err != nil {
 		return err
 	}
@@ -63,7 +65,7 @@ func run(args []string) error {
 		if len(args) != 1 {
 			return errors.New("usage: cx list")
 		}
-		names, err := s.list()
+		names, err := s.List()
 		if err != nil {
 			return err
 		}
@@ -75,7 +77,7 @@ func run(args []string) error {
 		if len(args) != 2 {
 			return errors.New("usage: cx add <name>")
 		}
-		if err := s.add(args[1]); err != nil {
+		if err := s.Add(args[1]); err != nil {
 			return err
 		}
 		fmt.Printf("Created %s. Sign in with cx login %s.\n", args[1], args[1])
@@ -85,7 +87,7 @@ func run(args []string) error {
 			return errors.New("usage: cx delete <name> [--yes]")
 		}
 		if len(args) == 3 {
-			return s.remove(args[1])
+			return s.Remove(args[1])
 		}
 		if _, err := terminalState(); err != nil {
 			return errors.New("deletion needs a terminal confirmation or --yes")
@@ -100,9 +102,9 @@ func run(args []string) error {
 			forward = forward[1:]
 		}
 		if args[0] == "login" {
-			return s.launch(args[1], append([]string{"login"}, forward...), syscall.LOCK_EX)
+			return s.Login(args[1], forward...)
 		}
-		return s.launch(args[1], forward, syscall.LOCK_SH)
+		return s.Run(args[1], forward...)
 	default:
 		return fmt.Errorf("unknown command %q; see cx --help", args[0])
 	}

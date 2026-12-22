@@ -22,7 +22,7 @@ def main():
     if args.checksum.read_text().strip() != f"{digest}  {args.archive.name}":
         parser.error("archive does not match the release checksum")
 
-    formula = Path(__file__).resolve().parent.parent / "Formula" / "codex-switch.rb"
+    formula = Path(__file__).resolve().parents[2] / "Formula" / "codex-switch.rb"
     url = f"{args.repository_url}/releases/download/{args.tag}/{args.archive.name}"
     source, urls = re.subn(r'^  url ".+"$', f'  url "{url}"', formula.read_text(), flags=re.MULTILINE)
     source, hashes = re.subn(
