@@ -33,7 +33,7 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/release_version.py
+        run: python3 .github/scripts/release_version.py
       - uses: actions/setup-go@v5
         if: steps.plan.outputs.version != ''
         with:
@@ -45,10 +45,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
-          go build -trimpath -ldflags "-X main.version=$VERSION" -o "$RUNNER_TEMP/cx" .
-          test "$("$RUNNER_TEMP/cx" --version)" = "cx $VERSION"
-          archive=$(python3 scripts/package_source.py "$VERSION" "$RUNNER_TEMP")
+          archive=$(python3 .github/scripts/package_source.py "$VERSION" "$RUNNER_TEMP")
           filename=$(basename "$archive")
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          (
+            cd "$RUNNER_TEMP/codex-switch-$VERSION"
+            go build -trimpath -ldflags "-X main.version=$VERSION" -o "$RUNNER_TEMP/cx" ./cmd/cx
+          )
+          test "$("$RUNNER_TEMP/cx" --version)" = "cx $VERSION"
           (cd "$RUNNER_TEMP" && sha256sum "$filename" > "$filename.sha256")
           gh release create "v$VERSION" "$archive" "$archive.sha256" \
             --target "$GITHUB_SHA" --title "Codex Switch $VERSION" --generate-notes
@@ -75,7 +79,7 @@ jobs:
           filename="codex-switch-${TAG#v}.tar"
           gh release download "$TAG" --pattern "$filename" --pattern "$filename.sha256" --dir "$RUNNER_TEMP"
           before=$(shasum -a 256 Formula/codex-switch.rb)
-          python3 scripts/update_formula.py "$TAG" "$RUNNER_TEMP/$filename" "$RUNNER_TEMP/$filename.sha256" \
+          python3 .github/scripts/update_formula.py "$TAG" "$RUNNER_TEMP/$filename" "$RUNNER_TEMP/$filename.sha256" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           if [ "$before" != "$(shasum -a 256 Formula/codex-switch.rb)" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"

@@ -2,13 +2,13 @@ package main
 
 import (
 	"bufio"
+	"codex-switch/cx/internal/profile"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 )
 
 type terminal struct {
@@ -141,12 +141,12 @@ func (t terminal) readKey() (byte, error) {
 	return 0, err
 }
 
-func (t terminal) pick(s store) error {
+func (t terminal) pick(s profile.Store) error {
 	if os.Getenv("TERM") == "dumb" {
 		return errors.New("the picker needs an ANSI terminal; see cx --help for commands")
 	}
 	for {
-		names, err := s.list()
+		names, err := s.List()
 		if err != nil {
 			return err
 		}
@@ -169,7 +169,7 @@ func (t terminal) pick(s store) error {
 		case -2:
 			err = t.pickDelete(s, names[1:])
 		default:
-			return s.launch(names[choice], nil, syscall.LOCK_SH)
+			return s.Run(names[choice])
 		}
 		if errors.Is(err, io.EOF) {
 			continue
@@ -180,22 +180,22 @@ func (t terminal) pick(s store) error {
 	}
 }
 
-func (t terminal) add(s store) error {
+func (t terminal) add(s profile.Store) error {
 	name, err := t.ask("New profile name (blank to cancel): ")
 	if err != nil || name == "" {
 		return err
 	}
-	if err := s.add(name); err != nil {
+	if err := s.Add(name); err != nil {
 		return err
 	}
 	choice, err := t.menu("Sign in to "+name, []string{"Sign in with ChatGPT", "Later"}, "")
 	if err == nil && choice == 0 {
-		return s.launch(name, []string{"login"}, syscall.LOCK_EX)
+		return s.Login(name)
 	}
 	return err
 }
 
-func (t terminal) pickDelete(s store, names []string) error {
+func (t terminal) pickDelete(s profile.Store, names []string) error {
 	choice, err := t.menu("Delete a profile", names, "")
 	if err != nil {
 		return err
@@ -205,11 +205,11 @@ func (t terminal) pickDelete(s store, names []string) error {
 	if err != nil || choice == 0 {
 		return err
 	}
-	return s.remove(name)
+	return s.Remove(name)
 }
 
-func (t terminal) remove(s store, name string) error {
-	if err := validateName(name); err != nil {
+func (t terminal) remove(s profile.Store, name string) error {
+	if err := profile.ValidateName(name); err != nil {
 		return err
 	}
 	answer, err := t.ask(fmt.Sprintf("Delete %q and all its local data? [y/N] ", name))
@@ -220,7 +220,7 @@ func (t terminal) remove(s store, name string) error {
 		return err
 	}
 	if strings.EqualFold(answer, "y") || strings.EqualFold(answer, "yes") {
-		if err := s.remove(name); err != nil {
+		if err := s.Remove(name); err != nil {
 			return err
 		}
 		fmt.Printf("Deleted %s.\n", name)

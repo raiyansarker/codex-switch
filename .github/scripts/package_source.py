@@ -15,10 +15,12 @@ def main():
     if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         parser.error("version must be in MAJOR.MINOR.PATCH format")
 
-    project = Path(__file__).resolve().parent.parent
+    project = Path(__file__).resolve().parents[2]
     name = f"codex-switch-{args.version}"
     output = args.output / f"{name}.tar"
-    sources = [*project.glob("*.go"), project / "go.mod", project / "README.md"]
+    sources = [project / "go.mod", project / "README.md"]
+    for directory in ("cmd", "internal"):
+        sources.extend((project / directory).rglob("*.go"))
     for optional in ("go.sum", "LICENSE"):
         candidate = project / optional
         if candidate.is_file():
@@ -28,7 +30,7 @@ def main():
     with tarfile.open(output, "w", format=tarfile.USTAR_FORMAT) as archive:
         for source in sorted(sources):
             data = source.read_bytes()
-            entry = tarfile.TarInfo(f"{name}/{source.name}")
+            entry = tarfile.TarInfo(f"{name}/{source.relative_to(project).as_posix()}")
             entry.size = len(data)
             archive.addfile(entry, io.BytesIO(data))
     print(output)

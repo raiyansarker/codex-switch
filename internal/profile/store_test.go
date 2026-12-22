@@ -1,4 +1,4 @@
-package main
+package profile
 
 import (
 	"os"
@@ -10,19 +10,19 @@ import (
 )
 
 func TestProfileLifecycle(t *testing.T) {
-	s := store{t.TempDir()}
+	s := Store{t.TempDir()}
 	for _, name := range []string{"../escape", "default", "Work", ""} {
-		if err := s.add(name); err == nil {
+		if err := s.Add(name); err == nil {
 			t.Fatalf("add accepted invalid profile name %q", name)
 		}
 	}
-	if err := s.add("work"); err != nil {
+	if err := s.Add("work"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.add("personal"); err != nil {
+	if err := s.Add("personal"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.add("work"); err == nil {
+	if err := s.Add("work"); err == nil {
 		t.Fatal("duplicate profile was accepted")
 	}
 	config, err := os.ReadFile(filepath.Join(s.home("work"), "config.toml"))
@@ -41,13 +41,13 @@ func TestProfileLifecycle(t *testing.T) {
 	}
 	checkList := func(want ...string) {
 		t.Helper()
-		got, err := s.list()
+		got, err := s.List()
 		if err != nil || !slices.Equal(got, want) {
 			t.Fatalf("list() = %v, %v; want %v", got, err, want)
 		}
 	}
 	checkList("default", "personal", "work")
-	if err := s.remove("work"); err != nil {
+	if err := s.Remove("work"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.require("work"); err == nil {
@@ -57,8 +57,8 @@ func TestProfileLifecycle(t *testing.T) {
 }
 
 func TestProfileLockPreventsDeletionWhileInUse(t *testing.T) {
-	s := store{t.TempDir()}
-	if err := s.add("work"); err != nil {
+	s := Store{t.TempDir()}
+	if err := s.Add("work"); err != nil {
 		t.Fatal(err)
 	}
 	first, err := s.lock("work", syscall.LOCK_SH)
@@ -71,19 +71,19 @@ func TestProfileLockPreventsDeletionWhileInUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer second.Close()
-	if err := s.remove("work"); err == nil || !strings.Contains(err.Error(), "in use") {
+	if err := s.Remove("work"); err == nil || !strings.Contains(err.Error(), "in use") {
 		t.Fatalf("remove while two launches are active: %v", err)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.remove("work"); err == nil || !strings.Contains(err.Error(), "in use") {
+	if err := s.Remove("work"); err == nil || !strings.Contains(err.Error(), "in use") {
 		t.Fatalf("remove while one launch is active: %v", err)
 	}
 	if err := second.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.remove("work"); err != nil {
+	if err := s.Remove("work"); err != nil {
 		t.Fatalf("remove after both launches exit: %v", err)
 	}
 }

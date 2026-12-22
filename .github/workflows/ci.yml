@@ -25,10 +25,10 @@ jobs:
           cache: false
       - run: go vet ./...
       - run: go test -race ./...
-      - run: python3 -m unittest discover -s scripts
+      - run: python3 -m unittest discover -s .github/scripts
       - name: Build and smoke-test the CLI
         run: |
-          go build -o "$RUNNER_TEMP/cx" .
+          go build -o "$RUNNER_TEMP/cx" ./cmd/cx
           "$RUNNER_TEMP/cx" --version
           export CODEX_PROFILES_HOME="$RUNNER_TEMP/cx-profiles"
           "$RUNNER_TEMP/cx" add work

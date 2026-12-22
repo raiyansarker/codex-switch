@@ -25,13 +25,13 @@ From the project directory, install `cx` into a directory on your `PATH`:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-GOBIN="$HOME/.local/bin" go install .
+GOBIN="$HOME/.local/bin" go install ./cmd/cx
 cx
 ```
 
 If your shell can't find `cx`, add `$HOME/.local/bin` to `PATH` or set `GOBIN`
 to a directory that is already on it. To try it without installing, run
-`go build -o cx .` and `./cx`.
+`go build -o bin/cx ./cmd/cx` and `./bin/cx`.
 
 ## Add and switch accounts
 
@@ -90,6 +90,13 @@ cx
 On versions of Homebrew without `brew trust`, skip the trust command. Homebrew
 builds `cx` from source. Install the Codex CLI separately and keep it on your
 `PATH`.
+
+## Repository layout
+
+- `cmd/cx/` contains the command entry point and interactive picker.
+- `internal/profile/` manages profile storage, locks, and Codex launches.
+- `.github/` contains CI workflows and release tools.
+- `Formula/` contains the Homebrew formula.
 
 ## Contributing and releases
 
