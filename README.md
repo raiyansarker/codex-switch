@@ -91,20 +91,29 @@ On versions of Homebrew without `brew trust`, skip the trust command. Homebrew
 builds `cx` from source. Install the Codex CLI separately and keep it on your
 `PATH`.
 
-## Maintainer releases
+## Contributing and releases
 
-CI builds and smoke-tests the CLI on macOS and Linux. To prepare a release,
-set the version in `main.go` and update the version in the source URL in
-`Formula/codex-switch.rb`. Generate the archive and copy its checksum into the
-formula:
+Open a pull request against `main`. CI runs Go tests with the race detector,
+checks the release version logic, and smoke-tests the CLI on macOS and Linux.
+Use Conventional Commit titles, including the merge commit title if you squash.
 
-```sh
-version=0.2.1
-archive=$(python3 scripts/package_source.py "$version" /tmp)
-shasum -a 256 "$archive"
-```
+| Change | Release |
+| --- | --- |
+| `fix:`, `perf:`, or `revert:` | Patch |
+| `feat:` | Minor |
+| `feat!:` or a `BREAKING CHANGE:` footer | Major |
+| `docs:`, `test:`, `chore:`, or `ci:` alone | No release |
 
-After merging the changes and waiting for CI to pass, run the **Release**
-workflow from the default branch with the same version. It checks the formula's
-URL and checksum, publishes the archive to GitHub Releases, and checks the
-Homebrew install on macOS.
+On the first passing push to `main`, the Release workflow starts at `v0.1.0`
+if no stable release exists. Later pushes use the highest published stable
+version as their base. GitHub Releases gets a versioned source archive and
+its SHA-256 checksum. Local source builds report `cx dev`. Homebrew installs
+report the published version.
+
+The workflow verifies the release archive, tests the updated Homebrew formula
+on macOS, and opens or updates a single formula PR in this repository.
+Merge that PR to make the version available through `brew upgrade`.
+In **Settings → Actions → General**, enable **Allow GitHub Actions to create and
+approve pull requests** for the formula PR. If a release or formula job fails,
+re-run the workflow. The existing published version is reused when there are no
+new release-worthy commits.

@@ -1,69 +1,106 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      version:
-        description: Version in main.go, without the v prefix
-        required: true
-        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
   publish:
-    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      formula_tag: ${{ steps.plan.outputs.formula_tag }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Plan release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_version.py
       - uses: actions/setup-go@v5
+        if: steps.plan.outputs.version != ''
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test ./...
-      - name: Prepare the release archive
+      - name: Build and publish release
+        if: steps.plan.outputs.version != ''
         env:
-          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
         run: |
-          go build -o "$RUNNER_TEMP/cx" .
+          go build -trimpath -ldflags "-X main.version=$VERSION" -o "$RUNNER_TEMP/cx" .
           test "$("$RUNNER_TEMP/cx" --version)" = "cx $VERSION"
           archive=$(python3 scripts/package_source.py "$VERSION" "$RUNNER_TEMP")
           filename=$(basename "$archive")
           (cd "$RUNNER_TEMP" && sha256sum "$filename" > "$filename.sha256")
-          read -r digest _ < "$archive.sha256"
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/$filename"
-          grep -Fx "  url \"$url\"" Formula/codex-switch.rb
-          grep -Fx "  sha256 \"$digest\"" Formula/codex-switch.rb
-      - name: Publish to GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          archive="$RUNNER_TEMP/codex-switch-$VERSION.tar"
           gh release create "v$VERSION" "$archive" "$archive.sha256" \
             --target "$GITHUB_SHA" --title "Codex Switch $VERSION" --generate-notes
 
   homebrew:
     needs: publish
+    if: needs.publish.outputs.formula_tag != ''
     runs-on: macos-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TAG: ${{ needs.publish.outputs.formula_tag }}
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: main
           persist-credentials: false
+      - name: Verify archive and update formula
+        id: formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          filename="codex-switch-${TAG#v}.tar"
+          gh release download "$TAG" --pattern "$filename" --pattern "$filename.sha256" --dir "$RUNNER_TEMP"
+          before=$(shasum -a 256 Formula/codex-switch.rb)
+          python3 scripts/update_formula.py "$TAG" "$RUNNER_TEMP/$filename" "$RUNNER_TEMP/$filename.sha256" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if [ "$before" != "$(shasum -a 256 Formula/codex-switch.rb)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install and test the formula
+        if: steps.formula.outputs.changed == 'true' || needs.publish.outputs.version != ''
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           tap=raiyansarker/codex-switch
           formula="$tap/codex-switch"
           brew tap "$tap" "$GITHUB_WORKSPACE"
+          cp Formula/codex-switch.rb "$(brew --repository "$tap")/Formula/codex-switch.rb"
           if brew help trust >/dev/null 2>&1; then
             brew trust --formula "$formula"
           fi
           brew install --build-from-source "$formula"
           brew test "$formula"
+      - name: Open or update the Homebrew formula PR
+        if: steps.formula.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: automation/homebrew
+          base: main
+          add-paths: Formula/codex-switch.rb
+          title: "chore(homebrew): update Codex Switch to ${{ needs.publish.outputs.formula_tag }}"
+          commit-message: "chore(homebrew): update Codex Switch to ${{ needs.publish.outputs.formula_tag }}"
+          body: "Updates the formula to the latest checksummed release. Homebrew install and package tests passed."
