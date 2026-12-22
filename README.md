@@ -77,12 +77,13 @@ Set `NO_COLOR=1` to disable color in the picker.
 
 ## Homebrew
 
-The planned tap is `raiyansarker/tap`. Once the tap and release are online:
+The Homebrew formula lives in this repository. After its release is published,
+tap this repository by URL and install:
 
 ```sh
-brew tap raiyansarker/tap
-brew trust --formula raiyansarker/tap/codex-switch
-brew install raiyansarker/tap/codex-switch
+brew tap raiyansarker/codex-switch https://github.com/raiyansarker/codex-switch.git
+brew trust --formula raiyansarker/codex-switch/codex-switch
+brew install raiyansarker/codex-switch/codex-switch
 cx
 ```
 
@@ -92,9 +93,18 @@ builds `cx` from source. Install the Codex CLI separately and keep it on your
 
 ## Maintainer releases
 
-CI builds and smoke-tests the CLI on macOS and Linux. To release a new version,
-update the version in `main.go`, wait for CI on the default branch to pass,
-then run the **Release** workflow from the Actions tab with that version.
-The workflow creates a GitHub release with the source archive and its SHA-256
-checksum. Update the tap formula's archive URL and checksum together. The tap
-runs a Homebrew install and package test against the pinned archive.
+CI builds and smoke-tests the CLI on macOS and Linux. To prepare a release,
+set the version in `main.go` and update the version in the source URL in
+`Formula/codex-switch.rb`. Generate the archive and copy its checksum into the
+formula:
+
+```sh
+version=0.2.1
+archive=$(python3 scripts/package_source.py "$version" /tmp)
+shasum -a 256 "$archive"
+```
+
+After merging the changes and waiting for CI to pass, run the **Release**
+workflow from the default branch with the same version. It checks the formula's
+URL and checksum, publishes the archive to GitHub Releases, and checks the
+Homebrew install on macOS.

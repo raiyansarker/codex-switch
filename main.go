@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 const usage = `Usage:
   cx                         Open the profile picker
