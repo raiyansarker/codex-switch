@@ -21,7 +21,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # Race-enabled test binaries from older toolchains are rejected by
+          # the loader on current macOS runners (missing LC_UUID); stay current.
+          go-version: stable
           cache: false
       - run: go vet ./...
       - run: go test -race ./...
