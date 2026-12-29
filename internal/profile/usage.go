@@ -1,4 +1,4 @@
-package main
+package profile
 
 import (
 	"encoding/json"
@@ -72,7 +72,7 @@ type profileUsage struct {
 	Secondary    *usageWindow `json:"secondary_window,omitempty"`
 }
 
-func codexHomeFor(s store, name string) string {
+func codexHomeFor(s Store, name string) string {
 	if name == defaultProfile {
 		if home := os.Getenv("CODEX_HOME"); home != "" {
 			return home
@@ -93,7 +93,7 @@ func fetchUsage(client *http.Client, endpoint, accessToken, accountID string) (*
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("ChatGPT-Account-Id", accountID)
-	req.Header.Set("User-Agent", "codex-switch/"+version)
+
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -150,7 +150,7 @@ func decodeRateLimit(data []byte) *usageRateLimit {
 	return nil
 }
 
-func collectUsage(s store, names []string) []profileUsage {
+func collectUsage(s Store, names []string) []profileUsage {
 	client := &http.Client{Timeout: 10 * time.Second}
 	results := make([]profileUsage, len(names))
 	var group sync.WaitGroup
@@ -165,7 +165,7 @@ func collectUsage(s store, names []string) []profileUsage {
 	return results
 }
 
-func profileUsageFor(s store, client *http.Client, endpoint, name string) profileUsage {
+func profileUsageFor(s Store, client *http.Client, endpoint, name string) profileUsage {
 	result := profileUsage{Name: name}
 	data, err := os.ReadFile(filepath.Join(codexHomeFor(s, name), "auth.json"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -367,7 +367,7 @@ func renderUsage(results []profileUsage, color bool) string {
 	return strings.Join(lines, "\n")
 }
 
-func runUsage(s store, args []string) error {
+func (s Store) RunUsage(args []string) error {
 	name := ""
 	asJSON := false
 	for _, arg := range args {
@@ -380,7 +380,7 @@ func runUsage(s store, args []string) error {
 			return errors.New("usage: cx usage [name] [--json]")
 		}
 	}
-	names, err := s.list()
+	names, err := s.List()
 	if name != "" {
 		if name != defaultProfile {
 			if err := s.require(name); err != nil {

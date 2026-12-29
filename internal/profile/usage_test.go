@@ -1,4 +1,4 @@
-package main
+package profile
 
 import (
 	"errors"
@@ -67,7 +67,7 @@ func TestDecodeRateLimitFallbacks(t *testing.T) {
 }
 
 func TestProfileUsageClassification(t *testing.T) {
-	s := store{t.TempDir()}
+	s := Store{t.TempDir()}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"rate_limit":{"primary_window":{"used_percent":50,"limit_window_seconds":18000,"reset_after_seconds":100}}}`)
 	}))
@@ -76,7 +76,7 @@ func TestProfileUsageClassification(t *testing.T) {
 	if got := profileUsageFor(s, server.Client(), server.URL, "work").Status; got != "signed-out" {
 		t.Fatalf("profile without auth.json: status = %q, want signed-out", got)
 	}
-	if err := s.add("work"); err != nil {
+	if err := s.Add("work"); err != nil {
 		t.Fatal(err)
 	}
 	writeAuth := func(content string) {

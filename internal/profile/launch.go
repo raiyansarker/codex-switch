@@ -1,4 +1,4 @@
-package main
+package profile
 
 import (
 	"errors"
@@ -10,7 +10,15 @@ import (
 	"syscall"
 )
 
-func (s store) launch(name string, args []string, mode int) error {
+func (s Store) Run(name string, args ...string) error {
+	return s.launch(name, args, syscall.LOCK_SH)
+}
+
+func (s Store) Login(name string, args ...string) error {
+	return s.launch(name, append([]string{"login"}, args...), syscall.LOCK_EX)
+}
+
+func (s Store) launch(name string, args []string, mode int) error {
 	if name != defaultProfile {
 		lock, err := s.lock(name, mode)
 		if err != nil {

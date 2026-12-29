@@ -1,4 +1,4 @@
-package main
+package profile
 
 import (
 	"errors"
@@ -13,25 +13,25 @@ var profileName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
 
 const defaultProfile = "default"
 
-type store struct {
+type Store struct {
 	root string
 }
 
-func openStore() (store, error) {
+func Open() (Store, error) {
 	if root := os.Getenv("CODEX_PROFILES_HOME"); root != "" {
 		if !filepath.IsAbs(root) {
-			return store{}, errors.New("CODEX_PROFILES_HOME must be an absolute path")
+			return Store{}, errors.New("CODEX_PROFILES_HOME must be an absolute path")
 		}
-		return store{filepath.Clean(root)}, nil
+		return Store{filepath.Clean(root)}, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return store{}, err
+		return Store{}, err
 	}
-	return store{filepath.Join(home, ".codex-profiles")}, nil
+	return Store{filepath.Join(home, ".codex-profiles")}, nil
 }
 
-func validateName(name string) error {
+func ValidateName(name string) error {
 	if name == defaultProfile {
 		return errors.New("default is reserved for your usual Codex setup")
 	}
@@ -41,11 +41,11 @@ func validateName(name string) error {
 	return nil
 }
 
-func (s store) home(name string) string {
+func (s Store) home(name string) string {
 	return filepath.Join(s.root, "profiles", name)
 }
 
-func (s store) list() ([]string, error) {
+func (s Store) List() ([]string, error) {
 	names := []string{defaultProfile}
 	entries, err := os.ReadDir(filepath.Join(s.root, "profiles"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -55,15 +55,15 @@ func (s store) list() ([]string, error) {
 		return nil, err
 	}
 	for _, entry := range entries {
-		if entry.IsDir() && validateName(entry.Name()) == nil {
+		if entry.IsDir() && ValidateName(entry.Name()) == nil {
 			names = append(names, entry.Name())
 		}
 	}
 	return names, nil
 }
 
-func (s store) lock(name string, mode int) (*os.File, error) {
-	if err := validateName(name); err != nil {
+func (s Store) lock(name string, mode int) (*os.File, error) {
+	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
 	dir := filepath.Join(s.root, "locks")
@@ -85,7 +85,7 @@ func (s store) lock(name string, mode int) (*os.File, error) {
 	return file, nil
 }
 
-func (s store) require(name string) error {
+func (s Store) require(name string) error {
 	info, err := os.Lstat(s.home(name))
 	if errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("profile %q does not exist", name)
@@ -99,7 +99,7 @@ func (s store) require(name string) error {
 	return nil
 }
 
-func (s store) add(name string) error {
+func (s Store) Add(name string) error {
 	lock, err := s.lock(name, syscall.LOCK_EX)
 	if err != nil {
 		return err
@@ -127,7 +127,7 @@ func (s store) add(name string) error {
 	return os.Rename(temp, home)
 }
 
-func (s store) remove(name string) error {
+func (s Store) Remove(name string) error {
 	lock, err := s.lock(name, syscall.LOCK_EX)
 	if err != nil {
 		return err
