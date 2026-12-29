@@ -124,7 +124,19 @@ func (s Store) Add(name string) error {
 	if err := os.WriteFile(filepath.Join(temp, "config.toml"), []byte("cli_auth_credentials_store = \"file\"\n"), 0600); err != nil {
 		return err
 	}
-	return os.Rename(temp, home)
+	if err := os.Rename(temp, home); err != nil {
+		return err
+	}
+	// Once a shared chat pool exists, new profiles join it automatically.
+	if _, err := os.Lstat(filepath.Join(s.root, "shared")); err == nil {
+		linked, _, err := s.linkProfileChats(name)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "cx: warning: could not share %s chats: %v\n", name, err)
+		} else if len(linked) > 0 {
+			fmt.Printf("Linked shared chats for %s.\n", name)
+		}
+	}
+	return nil
 }
 
 func (s Store) Remove(name string) error {

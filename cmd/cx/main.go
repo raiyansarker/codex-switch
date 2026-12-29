@@ -20,6 +20,8 @@ const usage = `Usage:
   cx run <name> [args...]     Launch Codex with optional arguments
   cx delete <name> [--yes]    Delete a managed profile and its data
   cx usage [name] [--json]    Show ChatGPT plan usage left per profile
+  cx share [name...]         Link chat sessions across profiles
+  cx chats [query]           List shared sessions to resume from any profile
   cx --version               Print the launcher version
 
 Use "default" to launch Codex with your usual environment.
@@ -96,6 +98,10 @@ func run(args []string) error {
 		return ui.remove(s, args[1])
 	case "usage":
 		return s.RunUsage(args[1:])
+	case "share":
+		return s.RunShare(args[1:])
+	case "chats":
+		return s.RunChats(args[1:])
 	case "run", "login":
 		if len(args) < 2 {
 			return fmt.Errorf("usage: cx %s <name> [args...]", args[0])
