@@ -1,8 +1,8 @@
 class CodexSwitch < Formula
   desc "Switch ChatGPT accounts in the Codex CLI with one keystroke"
   homepage "https://github.com/raiyansarker/codex-switch"
-  url "https://github.com/raiyansarker/codex-switch/releases/download/v0.1.0/codex-switch-0.1.0.tar"
-  sha256 "535af224ac168033c7e7f95ea86a8c6574b2a54c5ba3f21f5804dc756dc52f39"
+  url "https://github.com/raiyansarker/codex-switch/releases/download/v0.2.0/codex-switch-0.2.0.tar"
+  sha256 "22c63278de9afb98297309d884e79c6d30c15dfc952c330bd77f9071a6d07afa"
 
   depends_on "go" => :build
 
