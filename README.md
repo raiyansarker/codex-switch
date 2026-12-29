@@ -52,6 +52,7 @@ after enabling device-code sign-in for the account.
 | `cx add work` | Create a profile without signing in |
 | `cx login work` | Sign in to a profile |
 | `cx list` | List profiles |
+| `cx usage [name] [--json]` | Show how much of each account's ChatGPT plan is left |
 | `cx run work` | Start Codex as that profile |
 | `cx run work resume --last` | Pass a Codex command and its arguments through |
 | `cx delete work` | Confirm and delete a managed profile and its local data |
@@ -59,6 +60,16 @@ after enabling device-code sign-in for the account.
 
 Use `cx delete work --yes` to confirm deletion in a script. To see the installed
 Codex CLI version, run `cx run work --version`.
+
+## Check usage
+
+`cx usage` asks ChatGPT how much of each signed-in account's Codex plan is left
+and prints the 5-hour and weekly windows with their reset times. Use
+`cx usage work` for one profile or `cx usage --json` in scripts. Profiles signed
+in with an API key have no plan windows to report. The numbers come from an
+undocumented ChatGPT endpoint using each profile's stored sign-in; a changed
+endpoint or an expired sign-in shows up as a per-profile note (such as
+"sign-in expired; run cx login work") instead of breaking the other profiles.
 
 ## Data and credentials
 

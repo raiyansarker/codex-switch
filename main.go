@@ -17,6 +17,7 @@ const usage = `Usage:
   cx login <name> [args...]   Sign in using Codex
   cx run <name> [args...]     Launch Codex with optional arguments
   cx delete <name> [--yes]    Delete a managed profile and its data
+  cx usage [name] [--json]    Show ChatGPT plan usage left per profile
   cx --version               Print the launcher version
 
 Use "default" to launch Codex with your usual environment.
@@ -91,6 +92,8 @@ func run(args []string) error {
 			return errors.New("deletion needs a terminal confirmation or --yes")
 		}
 		return ui.remove(s, args[1])
+	case "usage":
+		return runUsage(s, args[1:])
 	case "run", "login":
 		if len(args) < 2 {
 			return fmt.Errorf("usage: cx %s <name> [args...]", args[0])
