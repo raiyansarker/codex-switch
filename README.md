@@ -53,6 +53,8 @@ after enabling device-code sign-in for the account.
 | `cx login work` | Sign in to a profile |
 | `cx list` | List profiles |
 | `cx usage [name] [--json]` | Show how much of each account's ChatGPT plan is left |
+| `cx share [name...]` | Link chat sessions across profiles into one pool |
+| `cx chats [query]` | List shared sessions to resume from any profile |
 | `cx run work` | Start Codex as that profile |
 | `cx run work resume --last` | Pass a Codex command and its arguments through |
 | `cx delete work` | Confirm and delete a managed profile and its local data |
@@ -71,6 +73,26 @@ undocumented ChatGPT endpoint using each profile's stored sign-in; a changed
 endpoint or an expired sign-in shows up as a per-profile note (such as
 "sign-in expired; run cx login work") instead of breaking the other profiles.
 
+## Share chat history across accounts
+
+Run `cx share` once to link every profile's chat storage into one pool at
+`~/.codex-profiles/shared/`. Profiles keep their own `auth.json`, so accounts
+and their usage limits stay separate; the chats themselves, session names, and
+prompt history become common. New profiles join the pool automatically, and
+`cx share work` links a single profile.
+
+Any shared session can then be continued under any account:
+
+```sh
+cx chats                         # list shared sessions, newest first
+cx run work resume <session-id>
+```
+
+Codex's own resume picker only lists the current account's sessions, so use
+`cx chats` to find sessions started under other accounts. Run `cx share` while
+no Codex process is running; `cx share default` also brings your usual Codex
+setup into the pool.
+
 ## Data and credentials
 
 Managed profiles live in `~/.codex-profiles/profiles/`. Set
@@ -81,8 +103,9 @@ still apply.
 
 Codex uses [file-based credential storage](https://learn.chatgpt.com/docs/auth#credential-storage)
 for new profiles. Keep each profile's `auth.json` private. Deleting a managed
-profile removes its local credentials, settings, and session history. Close any
-Codex process using it before deleting it.
+profile removes its local credentials and settings; shared chat history stays
+in the pool for the other profiles. Close any Codex process using it before
+deleting it.
 
 Set `NO_COLOR=1` to disable color in the picker.
 
