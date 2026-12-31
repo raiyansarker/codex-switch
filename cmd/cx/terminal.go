@@ -11,14 +11,19 @@ import (
 	"strings"
 )
 
+// menuPageSize keeps the picker to one screenful so the block always fits
+// where it was painted.
+const menuPageSize = 9
+
 type terminal struct {
 	input *bufio.Reader
+	out   io.Writer
 	color bool
 }
 
 func newTerminal() terminal {
 	_, noColor := os.LookupEnv("NO_COLOR")
-	return terminal{bufio.NewReader(os.Stdin), !noColor}
+	return terminal{bufio.NewReader(os.Stdin), os.Stdout, !noColor}
 }
 
 func terminalState() (string, error) {
@@ -45,9 +50,65 @@ func (t terminal) style(code, text string) string {
 }
 
 func (t terminal) ask(prompt string) (string, error) {
-	fmt.Print(prompt)
+	fmt.Fprint(t.out, prompt)
 	line, err := t.input.ReadString('\n')
 	return strings.TrimSpace(line), err
+}
+
+// frame lays out one screen of the menu. Every line is redrawn over the
+// previous frame, so the picker never switches to the alternate screen or
+// clears the terminal the user was already reading.
+func (t terminal) frame(title string, rows []string, actions string, selected, start, end int) []string {
+	lines := []string{"", "  " + t.style("1;36", title), ""}
+	for i := start; i < end; i++ {
+		marker := " "
+		if i == selected {
+			marker = "›"
+		}
+		row := fmt.Sprintf("  %s  %d  %s", marker, i-start+1, rows[i])
+		if i == selected {
+			row = t.style("1;36", row)
+		}
+		lines = append(lines, row)
+	}
+	if len(rows) > menuPageSize {
+		lines = append(lines, "", fmt.Sprintf("     %d–%d of %d", start+1, end, len(rows)))
+	}
+	lines = append(lines, "", "  "+t.style("2", "↑/↓ Move   Enter Select   1–9 Quick select"))
+	if actions != "" {
+		lines = append(lines, "  "+actions+"   Q Quit")
+	} else {
+		lines = append(lines, "  Q Cancel")
+	}
+	return lines
+}
+
+// draw repaints the menu in place and returns how many screen lines it owns,
+// so the next frame knows how far to rewind before painting.
+func (t terminal) draw(lines []string, previous int) int {
+	var frame strings.Builder
+	if previous > 0 {
+		fmt.Fprintf(&frame, "\x1b[%dA\r", previous)
+	}
+	for _, line := range lines {
+		frame.WriteString("\x1b[2K")
+		frame.WriteString(line)
+		frame.WriteString("\r\n")
+	}
+	// A shorter frame leaves the previous frame's tail on screen; blank it out.
+	for i := len(lines); i < previous; i++ {
+		frame.WriteString("\x1b[2K\r\n")
+	}
+	io.WriteString(t.out, frame.String())
+	return max(len(lines), previous)
+}
+
+// erase removes the menu block and leaves earlier output and scrollback alone.
+func (t terminal) erase(lines int) {
+	if lines <= 0 {
+		return
+	}
+	fmt.Fprintf(t.out, "\x1b[%dA\r\x1b[0J", lines)
 }
 
 func (t terminal) menu(title string, rows []string, actions string) (choice int, err error) {
@@ -58,43 +119,22 @@ func (t terminal) menu(title string, rows []string, actions string) (choice int,
 	if err := setTerminal("-icanon", "-echo", "-isig", "-ixon", "min", "1", "time", "0"); err != nil {
 		return 0, fmt.Errorf("enable keyboard input: %w", err)
 	}
-	fmt.Print("\x1b[?1049h\x1b[?25l")
+	io.WriteString(t.out, "\x1b[?25l")
+	drawn := 0
 	defer func() {
-		fmt.Print("\x1b[?25h\x1b[?1049l")
+		t.erase(drawn)
+		io.WriteString(t.out, "\x1b[?25h")
 		restoreErr := setTerminal(state)
 		if err == nil && restoreErr != nil {
 			err = fmt.Errorf("restore terminal: %w", restoreErr)
 		}
 	}()
 
-	const pageSize = 9
 	selected := 0
 	for {
-		start := selected / pageSize * pageSize
-		end := min(start+pageSize, len(rows))
-		var view strings.Builder
-		fmt.Fprintf(&view, "\x1b[H\x1b[2J\n  %s\n\n", t.style("1;36", title))
-		for i := start; i < end; i++ {
-			marker := " "
-			if i == selected {
-				marker = "›"
-			}
-			row := fmt.Sprintf("  %s  %d  %s", marker, i-start+1, rows[i])
-			if i == selected {
-				row = t.style("1;36", row)
-			}
-			fmt.Fprintln(&view, row)
-		}
-		if len(rows) > pageSize {
-			fmt.Fprintf(&view, "\n     %d–%d of %d\n", start+1, end, len(rows))
-		}
-		fmt.Fprintf(&view, "\n  %s\n", t.style("2", "↑/↓ Move   Enter Select   1–9 Quick select"))
-		if actions != "" {
-			fmt.Fprintf(&view, "  %s   Q Quit\n", actions)
-		} else {
-			fmt.Fprintln(&view, "  Q Cancel")
-		}
-		fmt.Print(view.String())
+		start := selected / menuPageSize * menuPageSize
+		end := min(start+menuPageSize, len(rows))
+		drawn = t.draw(t.frame(title, rows, actions, selected, start, end), drawn)
 
 		key, err := t.readKey()
 		if err != nil {
@@ -223,7 +263,7 @@ func (t terminal) remove(s profile.Store, name string) error {
 		if err := s.Remove(name); err != nil {
 			return err
 		}
-		fmt.Printf("Deleted %s.\n", name)
+		fmt.Fprintf(t.out, "Deleted %s.\n", name)
 	}
 	return nil
 }
