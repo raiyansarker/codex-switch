@@ -53,6 +53,7 @@ after enabling device-code sign-in for the account.
 | `cx login work` | Sign in to a profile |
 | `cx list` | List profiles |
 | `cx usage [name] [--json]` | Show how much of each account's ChatGPT plan is left |
+| `cx start [name...] [--dry-run] [--json]` | Start the 5-hour plan window on accounts that haven't used it |
 | `cx share [name...]` | Link chat sessions across profiles into one pool |
 | `cx chats [query]` | List shared sessions to resume from any profile |
 | `cx run work` | Start Codex as that profile |
@@ -72,6 +73,27 @@ in with an API key have no plan windows to report. The numbers come from an
 undocumented ChatGPT endpoint using each profile's stored sign-in; a changed
 endpoint or an expired sign-in shows up as a per-profile note (such as
 "sign-in expired; run cx login work") instead of breaking the other profiles.
+
+## Start the 5-hour window
+
+ChatGPT starts a plan's 5-hour window at your first request, not when you sign
+in. An untouched account keeps showing its full window as the reset, so it sits
+on 100% and nothing counts down until you use it.
+
+`cx start` sends one minimal request as every account whose window has not
+started, which starts the countdown:
+
+```sh
+cx start --dry-run    # list the accounts that would be started
+cx start              # start them, then print each window's new reset
+```
+
+Accounts that are already counting are reported and left alone, so running it
+twice spends nothing. Partly used, limited, expired, signed-out, and API-key
+profiles are skipped with a reason. Each warm-up is one short Codex turn that
+writes no session files, so the shared chat pool stays clean; the cost lands on
+the weekly window and leaves the 5-hour percentage at zero. Name a profile to
+send the request to it even when its window is already counting.
 
 ## Share chat history across accounts
 
