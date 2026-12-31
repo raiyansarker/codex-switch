@@ -18,6 +18,10 @@ import (
 // than a command error.
 const usageEndpoint = "https://chatgpt.com/backend-api/wham/usage"
 
+// usageAddress is the endpoint the client calls; tests point it at a local
+// server so no request leaves the machine.
+var usageAddress = usageEndpoint
+
 var errUsageExpired = errors.New("sign-in token was rejected")
 
 type usageWindow struct {
@@ -158,7 +162,7 @@ func collectUsage(s Store, names []string) []profileUsage {
 		group.Add(1)
 		go func(i int, name string) {
 			defer group.Done()
-			results[i] = profileUsageFor(s, client, usageEndpoint, name)
+			results[i] = profileUsageFor(s, client, usageAddress, name)
 		}(i, name)
 	}
 	group.Wait()
